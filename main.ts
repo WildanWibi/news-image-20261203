@@ -324,12 +324,93 @@ function encodePng(width: number, height: number, rgb: Uint8Array): Buffer {
   ]);
 }
 
+interface SubItem {
+  readonly subhead?: string;
+  readonly text: string;
+}
+
 interface Story {
   readonly regionBeat: string;
   readonly accent: RGB;
   readonly headline: string;
-  readonly summary: string;
+  readonly items: readonly SubItem[];
   readonly icon: 'quantum' | 'diplomacy' | 'tanker' | 'chips' | 'climate' | 'aid';
+}
+
+function drawSubItems(
+  c: Canvas,
+  items: readonly SubItem[],
+  x: number,
+  startY: number,
+  maxWidthPx: number,
+  maxLinesTotal: number,
+  lineH: number,
+  itemGap: number,
+  accent: RGB,
+): void {
+  const scale = 2;
+  const step = 6 * scale;
+  const maxChars = Math.max(1, Math.floor((maxWidthPx + scale) / step));
+  let y = startY;
+  let usedLines = 0;
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const item = items[idx]!;
+    if (usedLines >= maxLinesTotal) break;
+
+    if (item.subhead) {
+      const prefix = item.subhead + ' ';
+      const firstLineBudget = Math.max(8, maxChars - prefix.length);
+      const words = item.text.split(/\s+/);
+      let line1Rest = '';
+      let wordIdx = 0;
+      while (wordIdx < words.length) {
+        const w = words[wordIdx]!;
+        if (!line1Rest) {
+          if (w.length <= firstLineBudget) {
+            line1Rest = w;
+            wordIdx++;
+          } else {
+            break;
+          }
+        } else if (line1Rest.length + 1 + w.length <= firstLineBudget) {
+          line1Rest += ' ' + w;
+          wordIdx++;
+        } else {
+          break;
+        }
+      }
+      c.drawText(item.subhead, x, y, scale, accent, true);
+      if (line1Rest) {
+        c.drawText(line1Rest, x + prefix.length * step, y, scale, PALETTE.muted, false);
+      }
+      y += lineH;
+      usedLines++;
+
+      const remaining = words.slice(wordIdx).join(' ');
+      if (remaining && usedLines < maxLinesTotal) {
+        const restLines = wrapText(remaining, maxWidthPx, scale);
+        for (const rl of restLines) {
+          if (usedLines >= maxLinesTotal) break;
+          c.drawText(rl, x, y, scale, PALETTE.muted, false);
+          y += lineH;
+          usedLines++;
+        }
+      }
+    } else {
+      const lines = wrapText(item.text, maxWidthPx, scale);
+      for (const ln of lines) {
+        if (usedLines >= maxLinesTotal) break;
+        c.drawText(ln, x, y, scale, PALETTE.muted, false);
+        y += lineH;
+        usedLines++;
+      }
+    }
+
+    if (idx + 1 < items.length) {
+      y += itemGap;
+    }
+  }
 }
 
 function drawStoryIcon(c: Canvas, kind: Story['icon'], x: number, y: number, size: number, accent: RGB): void {
@@ -442,68 +523,92 @@ function renderEdition(): Canvas {
   c.drawText('EUROPE · CONFLICT', leadX + 29, leadY + 19, 2, PALETTE.white, true);
 
   const leadTextW = leadW - gfxW - 48;
-  const leadHead = wrapText('RUSSIAN STRIKES HIT KYIV & KHARKIV; 24 DEAD', leadTextW, 4);
+  const leadHead = wrapText('KYIV OBOLON MALL HIT (3 DEC); 24 KILLED IN 2 DEC STRIKES', leadTextW, 4);
   for (let i = 0; i < Math.min(2, leadHead.length); i++) {
-    c.drawText(leadHead[i]!, leadX + 20, leadY + 48 + i * 32, 4, PALETTE.ink, true);
+    c.drawText(leadHead[i]!, leadX + 20, leadY + 44 + i * 30, 4, PALETTE.ink, true);
   }
+  c.fillRect(leadX + 20, leadY + 106, leadTextW, 1, PALETTE.rule);
 
-  const leadSummary = wrapText(
-    'Daytime missile and drone waves hit Kyiv (Obolon mall) and Kharkiv, with at least 24 killed across regions in 24h as Ukraine centralized strike command. (UN, ISW)',
+  drawSubItems(
+    c,
+    [
+      { subhead: '3 DEC STRIKES:', text: "Daytime hits on Kyiv's Obolon mall & Kharkiv." },
+      {
+        subhead: '2 DEC TOLL (REP. 3 DEC):',
+        text: 'Officials reported 24+ killed across regions in 2 Dec attacks. (UN, ISW, Reuters)',
+      },
+    ],
+    leadX + 20,
+    leadY + 114,
     leadTextW,
-    2,
+    3,
+    18,
+    4,
+    PALETTE.crimson,
   );
-  for (let i = 0; i < Math.min(3, leadSummary.length); i++) {
-    c.drawText(leadSummary[i]!, leadX + 20, leadY + 118 + i * 20, 2, PALETTE.muted, false);
-  }
 
   // 6 Regional/Beat Story Cards (3 rows x 2 cols)
   const stories: readonly Story[] = [
     {
       regionBeat: 'GLOBAL · TECH',
       accent: PALETTE.indigo,
-      headline: 'TECH GIANTS URGE POST-QUANTUM SHIFT',
-      summary:
-        'Amazon, Google, Apple, OpenAI & peers urged rapid PQC migration after NSA AI warnings; NIST affirmed standards. (CNN, PBS)',
+      headline: '8 TECH FIRMS URGE POST-QUANTUM SHIFT',
+      items: [
+        {
+          text: 'Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI & Oracle urged rapid PQC migration after NSA AI warnings. (CNN, PBS)',
+        },
+      ],
       icon: 'quantum',
     },
     {
       regionBeat: 'ASIA · DIPLOMACY',
       accent: PALETTE.crimson,
       headline: 'KIM JONG UN ENDS BEIJING VISIT',
-      summary:
-        'After talks with President Xi Jinping on bilateral ties, Kim toured Tianjin port on 3 Dec before leaving by train. (CNN, MFA)',
+      items: [
+        {
+          text: 'After talks with President Xi Jinping on bilateral ties, Kim toured Tianjin port on 3 Dec before departing by train. (CNN, MFA)',
+        },
+      ],
       icon: 'diplomacy',
     },
     {
       regionBeat: 'MIDEAST · ENERGY',
       accent: PALETTE.amber,
-      headline: 'HORMUZ MINE BLAST; UBL SANCTIONS',
-      summary:
-        'IRGC reported a tanker hit a sea mine near Hormuz; U.S. Treasury moved to cut UBL UAE branches over Iran evasion. (Just Security)',
+      headline: 'HORMUZ MINE CLAIM; UBL RULE',
+      items: [
+        { subhead: 'HORMUZ:', text: 'IRGC claimed a tanker hit a sea mine near the strait.' },
+        { subhead: 'UBL RULE:', text: 'Treasury/FinCEN proposed cutting UBL UAE access (not final).' },
+      ],
       icon: 'tanker',
     },
     {
       regionBeat: 'AMERICAS · ECONOMY',
       accent: PALETTE.navy,
-      headline: 'HUANG GRILLED; U.S. JOBLESS LOW',
-      summary:
-        'Nvidia CEO Jensen Huang faced Senate questioning on China chip flows, while U.S. weekly jobless claims hit a 57-year low. (Al Jazeera)',
+      headline: 'HUANG SENATE HEARING; JOBS LOW',
+      items: [
+        { subhead: 'SENATE:', text: 'Nvidia CEO Jensen Huang testified on China AI chip curbs.' },
+        { subhead: 'U.S. JOBS:', text: 'Weekly initial jobless claims fell to a 57-year low.' },
+      ],
       icon: 'chips',
     },
     {
       regionBeat: 'GLOBAL · CLIMATE',
       accent: PALETTE.forest,
-      headline: 'WMO: EL NINO TO LAST INTO 2027',
-      summary:
-        'WMO warned of prolonged extremes as data showed Nov briefly topped 2°C; study put EU heat costs at €112B. (WMO, CTV News)',
+      headline: 'WMO EL NINO ALERT; NOV AT 2.05°C',
+      items: [
+        { subhead: 'WMO:', text: 'Strong El Nino forecast to persist well into 2027.' },
+        { subhead: 'NOV DATA:', text: 'Preliminary data showed Nov hit 2.05°C above preindustrial.' },
+      ],
       icon: 'climate',
     },
     {
       regionBeat: 'AFRICA · CRISIS',
       accent: PALETTE.teal,
       headline: 'DARFUR AID STRIKE; BOAT TRAGEDY',
-      summary:
-        'A 2 AM drone hit CARE compound in Nyala, Sudan (no staff hurt); off Mauritania, 100-224 migrants died or vanished at sea. (CARE, IOM)',
+      items: [
+        { subhead: 'SUDAN:', text: '2 AM drone hit CARE site in Nyala; no staff injured.' },
+        { subhead: 'MAURITANIA:', text: 'Over 100 migrants feared dead after boat tragedy.' },
+      ],
       icon: 'aid',
     },
   ];
@@ -537,25 +642,21 @@ function renderEdition(): Canvas {
     // Headline (scale 3 beside icon)
     const headLines = wrapText(s.headline, cardW - iconSize - 44, 3);
     for (let i = 0; i < Math.min(2, headLines.length); i++) {
-      c.drawText(headLines[i]!, cx + 16, cy + 42 + i * 25, 3, PALETTE.ink, true);
+      c.drawText(headLines[i]!, cx + 16, cy + 40 + i * 25, 3, PALETTE.ink, true);
     }
 
     // Subtle divider rule between headline and summary
-    const ruleY = cy + 96;
+    const ruleY = cy + 92;
     c.fillRect(cx + 16, ruleY, cardW - 32, 1, PALETTE.rule);
 
-    // Summary (scale 2, full card width, max 4 lines)
-    const sumY = ruleY + 10;
-    const sumLines = wrapText(s.summary, cardW - 32, 2);
-    for (let i = 0; i < Math.min(4, sumLines.length); i++) {
-      c.drawText(sumLines[i]!, cx + 16, sumY + i * 20, 2, PALETTE.muted, false);
-    }
+    // Structured summary items (scale 2, full card width)
+    drawSubItems(c, s.items, cx + 16, ruleY + 8, cardW - 32, 4, 19, 6, s.accent);
   }
 
   // Footer
   c.fillRect(32, 980, WIDTH - 64, 2, PALETTE.darkRule);
   c.drawCenteredText(
-    '3 DECEMBER 2026 · 7 STORIES ACROSS 6 REGIONS · UN, ISW, REUTERS, WMO, CARE',
+    '3 DECEMBER 2026 · 7 CARDS · UN, ISW, REUTERS, CNN, PBS, WMO, CARE, IOM',
     WIDTH / 2,
     989,
     2,
