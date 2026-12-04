@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/news-image-20261203/WildanWibi/news-image-20261203/rank.svg)](https://make.fun/bounty/news-image-20261203/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 [![reward](https://make.fun/badge/news-image-20261203/WildanWibi/news-image-20261203/reward.svg)](https://make.fun/bounty/news-image-20261203?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 
-Pure Node 22 standard-library PNG renderer that draws a deterministic 1024x1024 newspaper front page summarizing Thursday, 3 December 2026 world news across six regions.
+Pure Node 22 standard-library entry that validates and outputs a deterministic 1024x1024 HTML/SVG editorial broadsheet PNG (`entry.png` rendered from `design.html`) summarizing 16 verified world news reports of Thursday, 3 December 2026.
 
 ## Run it
 
